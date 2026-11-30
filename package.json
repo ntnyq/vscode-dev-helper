@@ -6,7 +6,7 @@
   "type": "module",
   "version": "0.3.0",
   "private": true,
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "description": "Personal dev helper built on top of VSCode",
   "keywords": [
     "dev-helper"
@@ -64,13 +64,13 @@
     "bumpp": "^12.3.0",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
-    "npm-run-all2": "^9.0.4",
+    "npm-run-all2": "^9.1.0",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
     "tsdown": "^0.23.7",
     "tsx": "^4.23.15",
-    "typescript": "^7.1.0-dev.20261115.1",
-    "vitest": "^5.1.0",
+    "typescript": "^7.1.0-dev.20261121.1",
+    "vitest": "^5.1.1",
     "vscode-ext-gen": "^1.6.0"
   },
   "activationEvents": [
@@ -365,7 +365,7 @@
     "Other"
   ],
   "engines": {
-    "vscode": "^1.146.0"
+    "vscode": "^1.147.0"
   },
   "nano-staged": {
     "*.{js,ts,mjs,tsx}": "oxlint --fix --no-error-on-unmatched-pattern",
