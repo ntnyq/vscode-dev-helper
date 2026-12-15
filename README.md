@@ -38,8 +38,11 @@ Right-click a writable folder in Explorer and choose **Empty Folder**, directly
 after **Delete**. Confirm the target path to move all its contents (including
 hidden files and subfolders) to the Trash while keeping the folder itself.
 Symbolic-link folders are rejected. This command is only available in the
-Explorer context menu. If moving an item to the Trash fails, the command stops
-and reports the error; items already moved are not restored automatically.
+Explorer context menu. After confirmation, the command checks the names and
+types of the folder's immediate children again. If they changed, it stops
+before moving anything. If a move fails, the command stops and reports the
+error. Items already moved stay in the Trash. The command reports success
+only after verifying that the folder is empty.
 
 ## Commands
 

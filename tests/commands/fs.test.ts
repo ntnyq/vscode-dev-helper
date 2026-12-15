@@ -8,17 +8,21 @@ import {
 import { FileType, window, workspace } from '../helpers/vscode'
 
 vi.mock('vscode', () => import('../helpers/vscode'))
-vi.mock('../../src/utils/logger', () => ({ logger: { info: vi.fn() } }))
+vi.mock('../../src/utils/logger', () => ({
+  logger: { info: vi.fn<(message: string) => void>() },
+}))
+
+const folderEntries = [
+  ['.hidden', FileType.File],
+  ['nested', FileType.Directory],
+]
 
 beforeEach(() => {
   vi.resetAllMocks()
   workspace.workspaceFolders = []
   workspace.applyEdit.mockResolvedValue(true)
   workspace.fs.stat.mockResolvedValue({ type: FileType.Directory })
-  workspace.fs.readDirectory.mockResolvedValue([
-    ['.hidden', FileType.File],
-    ['nested', FileType.Directory],
-  ])
+  workspace.fs.readDirectory.mockResolvedValue(folderEntries)
 })
 
 describe('createFileInWorkspace', () => {
@@ -30,6 +34,7 @@ describe('createFileInWorkspace', () => {
     )
 
     const [[edit]] = workspace.applyEdit.mock.calls
+
     expect(edit.createFile).toHaveBeenCalledWith(
       Uri.file('/workspace/.node-version'),
       expect.objectContaining({ contents: Buffer.from('lts-latest\n') }),
@@ -117,19 +122,76 @@ describe('emptyFolder', () => {
     expect(workspace.fs.delete).not.toHaveBeenCalled()
   })
 
+  it.each([
+    {
+      change: 'a file appears',
+      entries: [
+        ['original', FileType.File],
+        ['new', FileType.File],
+      ],
+    },
+    { change: 'a file disappears', entries: [] },
+    { change: 'a file is renamed', entries: [['renamed', FileType.File]] },
+    {
+      change: 'a file becomes a folder',
+      entries: [['original', FileType.Directory]],
+    },
+  ])('stops if $change while awaiting confirmation', async ({ entries }) => {
+    workspace.fs.readDirectory.mockResolvedValue([['original', FileType.File]])
+    window.showWarningMessage.mockImplementationOnce(async () => {
+      workspace.fs.readDirectory.mockResolvedValue(entries)
+
+      return 'Empty Folder'
+    })
+
+    await emptyFolder(Uri.file('/workspace/folder'))
+
+    expect(window.showInformationMessage).not.toHaveBeenCalled()
+    expect(workspace.fs.delete).not.toHaveBeenCalled()
+    expect(window.showWarningMessage).toHaveBeenLastCalledWith(
+      'The selected folder has changed. Try again.',
+    )
+  })
+
   it('moves hidden files and subfolders to the Trash while retaining the folder', async () => {
     const folder = Uri.file('/workspace/folder')
+
+    workspace.fs.readDirectory
+      .mockResolvedValueOnce(folderEntries)
+      .mockResolvedValueOnce(folderEntries.toReversed())
+      .mockResolvedValueOnce([])
     window.showWarningMessage.mockResolvedValue('Empty Folder')
 
     await emptyFolder(folder)
 
     expect(workspace.fs.stat).toHaveBeenCalledTimes(2)
+    expect(workspace.fs.readDirectory).toHaveBeenCalledTimes(3)
     expect(workspace.fs.delete.mock.calls).toEqual([
       [Uri.joinPath(folder, '.hidden'), { recursive: true, useTrash: true }],
       [Uri.joinPath(folder, 'nested'), { recursive: true, useTrash: true }],
     ])
     expect(window.showInformationMessage).toHaveBeenCalledWith(
       'Folder "/workspace/folder" emptied',
+    )
+  })
+
+  it('leaves files created during deletion alone and warns about remaining items', async () => {
+    const folder = Uri.file('/workspace/folder')
+
+    workspace.fs.readDirectory.mockResolvedValue([['original', FileType.File]])
+    window.showWarningMessage.mockResolvedValue('Empty Folder')
+    workspace.fs.delete.mockImplementationOnce(async () => {
+      workspace.fs.readDirectory.mockResolvedValue([['new', FileType.File]])
+    })
+
+    await emptyFolder(folder)
+
+    expect(workspace.fs.delete.mock.calls).toEqual([
+      [Uri.joinPath(folder, 'original'), { recursive: true, useTrash: true }],
+    ])
+    expect(window.showInformationMessage).not.toHaveBeenCalled()
+    expect(window.showWarningMessage).toHaveBeenLastCalledWith(
+      'Folder "/workspace/folder" still contains items. Review its contents and try again.',
     )
   })
 
@@ -147,7 +209,30 @@ describe('emptyFolder', () => {
     expect(window.showWarningMessage).toHaveBeenLastCalledWith(
       'The selected folder has changed. Try again.',
     )
+    expect(workspace.fs.readDirectory).toHaveBeenCalledOnce()
     expect(workspace.fs.delete).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { deletions: 0, stage: 'after confirmation' },
+    { deletions: 2, stage: 'after deletion' },
+  ])('reports a directory read failure $stage', async ({ deletions }) => {
+    window.showWarningMessage.mockResolvedValue('Empty Folder')
+    workspace.fs.readDirectory.mockResolvedValueOnce(folderEntries)
+
+    if (deletions > 0) {
+      workspace.fs.readDirectory.mockResolvedValueOnce(folderEntries)
+    }
+
+    workspace.fs.readDirectory.mockRejectedValueOnce(new Error('unavailable'))
+
+    await emptyFolder(Uri.file('/workspace/folder'))
+
+    expect(workspace.fs.delete).toHaveBeenCalledTimes(deletions)
+    expect(window.showErrorMessage).toHaveBeenCalledWith(
+      expect.stringContaining('Error: unavailable'),
+    )
+    expect(window.showInformationMessage).not.toHaveBeenCalled()
   })
 
   it('stops at the first deletion failure and reports partial completion', async () => {

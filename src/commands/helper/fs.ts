@@ -1,11 +1,18 @@
 import { FileType, Uri, window, workspace } from 'vscode'
 import { generateFileInWorkspace } from '../../utils'
 
+/**
+ * Appends a newline to the template and reports the result of file creation.
+ *
+ * @param filePath - Path relative to the destination folder.
+ * @param content - Template text before the final newline, empty by default.
+ * @param folderUri - Explorer target. Omit to select a workspace folder.
+ */
 export async function createFileInWorkspace(
   filePath: string,
   content = '',
   folderUri?: Uri,
-): Promise<void> {
+) {
   try {
     const isCreated = await generateFileInWorkspace(
       filePath,
@@ -23,14 +30,16 @@ export async function createFileInWorkspace(
 
 /**
  * Moves the selected folder's children to the Trash after confirmation.
+ * Stops at the first failure and leaves previously moved items in the Trash.
  *
  * @param folderUri - Folder explicitly selected in Explorer.
  */
-export async function emptyFolder(folderUri?: Uri): Promise<void> {
+export async function emptyFolder(folderUri?: Uri) {
   if (!(folderUri instanceof Uri)) {
     await window.showWarningMessage(
       'Right-click a folder in Explorer to empty it',
     )
+
     return
   }
 
@@ -45,6 +54,7 @@ export async function emptyFolder(folderUri?: Uri): Promise<void> {
       await window.showWarningMessage(
         'Select a folder that is not a symbolic link',
       )
+
       return
     }
 
@@ -54,6 +64,7 @@ export async function emptyFolder(folderUri?: Uri): Promise<void> {
       await window.showInformationMessage(
         `Folder "${folderLabel}" is already empty`,
       )
+
       return
     }
 
@@ -72,12 +83,25 @@ export async function emptyFolder(folderUri?: Uri): Promise<void> {
     }
 
     // The target may have changed while the confirmation dialog was open.
+    const changedMessage = 'The selected folder has changed. Try again.'
     const currentStat = await workspace.fs.stat(folderUri)
 
     if (currentStat.type !== FileType.Directory) {
-      await window.showWarningMessage(
-        'The selected folder has changed. Try again.',
-      )
+      await window.showWarningMessage(changedMessage)
+
+      return
+    }
+
+    const currentEntries = await workspace.fs.readDirectory(folderUri)
+    // Match by name and type because directory order may change between reads.
+    const confirmedTypes = new Map(entries)
+
+    if (
+      currentEntries.length !== entries.length ||
+      currentEntries.some(([name, type]) => confirmedTypes.get(name) !== type)
+    ) {
+      await window.showWarningMessage(changedMessage)
+
       return
     }
 
@@ -87,6 +111,16 @@ export async function emptyFolder(folderUri?: Uri): Promise<void> {
         recursive: true,
         useTrash: true,
       })
+    }
+
+    const remaining = await workspace.fs.readDirectory(folderUri)
+
+    if (remaining.length > 0) {
+      await window.showWarningMessage(
+        `Folder "${folderLabel}" still contains items. Review its contents and try again.`,
+      )
+
+      return
     }
 
     await window.showInformationMessage(`Folder "${folderLabel}" emptied`)
