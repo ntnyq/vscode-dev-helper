@@ -15,10 +15,16 @@ export const gitIgnoreTemplate = $`
   *.vsix
   .eslintcache
   *.tsbuildinfo
+
   **/.vitepress/cache
   **/.vitepress/temp
+
   **/dist
   **/coverage
+
+  .vitest/
+
+  output/
 `
 
 /**
@@ -42,6 +48,10 @@ export const gitAttributesTemplate = $`
   *.otf binary
   *.woff binary
   *.woff2 binary
+
+  # Videos
+  *.mp4 binary
+  *.mov binary
 `
 
 /**

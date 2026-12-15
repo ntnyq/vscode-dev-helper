@@ -22,6 +22,7 @@ export class Range {
     ...coordinates: [Position, Position] | [number, number, number, number]
   ) {
     const [start, end, endLine = 0, endCharacter = 0] = coordinates
+
     this.start =
       start instanceof Position ? start : new Position(start, Number(end))
     this.end =
@@ -133,6 +134,7 @@ export function createDocument(text: string, languageId = 'json') {
     languageId,
     lineAt: vi.fn((position: number | Position) => {
       const line = typeof position === 'number' ? position : position.line
+
       return {
         range: new Range(line, 0, line, lines[line].length),
         text: lines[line],
@@ -141,6 +143,7 @@ export function createDocument(text: string, languageId = 'json') {
     lineCount: lines.length,
     positionAt: vi.fn((offset: number) => {
       const prefix = text.slice(0, offset).split('\n')
+
       return new Position(prefix.length - 1, prefix.at(-1)!.length)
     }),
     validateRange: vi.fn(() => range),
@@ -171,6 +174,7 @@ export function createEditor(text: string, languageId = 'json') {
     edit: vi.fn((callback: (builder: { replace: typeof replace }) => void) => {
       // oxlint-disable-next-line promise/prefer-await-to-callbacks -- Invoke the edit builder synchronously as VS Code does.
       callback({ replace })
+
       return Promise.resolve(true)
     }),
     selection,

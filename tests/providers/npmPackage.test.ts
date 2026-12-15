@@ -3,11 +3,17 @@ import { commands } from '../../src/meta'
 import { NpmPackageCodeLensProvider } from '../../src/providers/codelenses/npmPackage'
 import { createDocument } from '../helpers/vscode'
 
-const { config } = vi.hoisted(() => ({ config: { enableCodeLens: true } }))
+const { config } = vi.hoisted(() => ({
+  config: { enableCodeLens: true },
+}))
 
 vi.mock('vscode', () => import('../helpers/vscode'))
-vi.mock('../../src/config', () => ({ config }))
-vi.mock('reactive-vscode', () => ({ useDisposable: (value: unknown) => value }))
+vi.mock('../../src/config', () => ({
+  config,
+}))
+vi.mock('reactive-vscode', () => ({
+  useDisposable: (value: unknown) => value,
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -41,6 +47,7 @@ describe('NpmPackageCodeLensProvider', () => {
       },
     ])
     const vueOffset = source.indexOf('vue')
+
     expect(lenses[0].range).toEqual({
       end: mocks.positionAt(vueOffset + 'vue'.length),
       start: mocks.positionAt(vueOffset),

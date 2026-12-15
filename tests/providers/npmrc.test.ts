@@ -8,12 +8,20 @@ import {
 } from '../../src/providers/completions/npmrc'
 import { createDocument } from '../helpers/vscode'
 
-const { config } = vi.hoisted(() => ({ config: { enableCodeLens: true } }))
+const { config } = vi.hoisted(() => ({
+  config: { enableCodeLens: true },
+}))
 
 vi.mock('vscode', () => import('../helpers/vscode'))
-vi.mock('../../src/config', () => ({ config }))
-vi.mock('../../src/utils/logger', () => ({ logger: { info: vi.fn() } }))
-vi.mock('reactive-vscode', () => ({ useDisposable: (value: unknown) => value }))
+vi.mock('../../src/config', () => ({
+  config,
+}))
+vi.mock('../../src/utils/logger', () => ({
+  logger: { info: vi.fn<(message: string) => void>() },
+}))
+vi.mock('reactive-vscode', () => ({
+  useDisposable: (value: unknown) => value,
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()

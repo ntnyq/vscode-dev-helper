@@ -61,7 +61,7 @@ describe('sortJson', () => {
   it('leaves the document untouched when parsing fails', async () => {
     const { editor, replace } = createEditor('{"unfinished":')
 
-    await expect(sortJson(editor)).rejects.toThrow()
+    await expect(sortJson(editor)).rejects.toThrow(SyntaxError)
 
     expect(replace).not.toHaveBeenCalled()
   })

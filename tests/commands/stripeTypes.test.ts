@@ -16,6 +16,7 @@ describe('stripeTypes', () => {
     expect(mocks.getText).toHaveBeenCalledWith(range)
     expect(replace).toHaveBeenCalledOnce()
     const [[replacedRange, code]] = replace.mock.calls
+
     expect(replacedRange).toBe(range)
     expect(code).toContain('const name')
     expect(code).toContain('"Ada"')
@@ -28,6 +29,7 @@ describe('stripeTypes', () => {
       'const before: number = 1;\nconst selected: number = 2;',
       'ts',
     )
+
     selection.isEmpty = false
     mocks.getText.mockReturnValue('const selected: number = 2;')
 

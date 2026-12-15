@@ -36,6 +36,7 @@ describe('generateFileInWorkspace', () => {
     ).resolves.toBe(true)
 
     const [[edit]] = workspace.applyEdit.mock.calls
+
     expect(edit.createFile).toHaveBeenCalledExactlyOnceWith(
       Uri.file('/workspace/explicit/nested/example.txt'),
       {
@@ -53,6 +54,7 @@ describe('generateFileInWorkspace', () => {
     await expect(generateFileInWorkspace('.node-version')).resolves.toBe(true)
 
     const [[edit]] = workspace.applyEdit.mock.calls
+
     expect(edit.createFile).toHaveBeenCalledWith(
       Uri.file('/workspace/project/.node-version'),
       expect.objectContaining({ contents: Buffer.from('') }),
@@ -79,6 +81,7 @@ describe('generateFileInWorkspace', () => {
   it('lets the user choose among multiple workspace folders', async () => {
     const first = { uri: Uri.file('/workspace/first') }
     const second = { uri: Uri.file('/workspace/second') }
+
     workspace.workspaceFolders = [first, second]
     window.showWorkspaceFolderPick.mockResolvedValue(second)
 
@@ -88,6 +91,7 @@ describe('generateFileInWorkspace', () => {
       placeHolder: 'Select a folder for package.json',
     })
     const [[edit]] = workspace.applyEdit.mock.calls
+
     expect(edit.createFile).toHaveBeenCalledWith(
       Uri.file('/workspace/second/package.json'),
       expect.any(Object),
@@ -119,6 +123,7 @@ describe('generateFileInWorkspace', () => {
 
   it('propagates an unexpected workspace error to the command', async () => {
     const error = new Error('permission denied')
+
     workspace.applyEdit.mockRejectedValue(error)
 
     await expect(
