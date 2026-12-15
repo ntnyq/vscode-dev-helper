@@ -5,7 +5,9 @@
 
 import { BOOL_COMPLETION_ITEMS } from './shared'
 
-// oxlint-disable-next-line sort-keys
+/**
+ * Suggested values for each .npmrc setting. Empty strings are literal choices.
+ */
 export const NPMRC_COMPLETION_ITEMS = {
   // Peer Dependency Settings
   'auto-install-peers': BOOL_COMPLETION_ITEMS,
@@ -62,9 +64,20 @@ export const NPMRC_COMPLETION_ITEMS = {
   ],
 }
 
+/**
+ * Settings supported by the .npmrc completion providers.
+ */
 export type NPMRCCompletionKeyUnion = keyof typeof NPMRC_COMPLETION_ITEMS
+
+/**
+ * Setting names offered by key completion.
+ */
 export const NPMRC_COMPLETION_KEYS = Object.keys(NPMRC_COMPLETION_ITEMS)
 
+/**
+ * Descriptions for hovers and documentation links for CodeLens.
+ * Documented settings and settings with completion values can differ.
+ */
 export const NPMRC_CODELENS_ITEMS = {
   'auto-install-peers': {
     description:
@@ -160,5 +173,12 @@ export const NPMRC_CODELENS_ITEMS = {
   },
 }
 
+/**
+ * Settings with CodeLens documentation links.
+ */
 export type NPMRCCodelensKeyUnion = keyof typeof NPMRC_CODELENS_ITEMS
+
+/**
+ * Setting names the hover provider checks before looking up a description.
+ */
 export const NPMRC_CODELENS_KEYS = Object.keys(NPMRC_CODELENS_ITEMS)

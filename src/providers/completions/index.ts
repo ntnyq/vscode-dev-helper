@@ -5,6 +5,9 @@ import {
   NPMRCValueCompletionProvider,
 } from './npmrc'
 
+/**
+ * Registers .npmrc key and value completions with separate trigger characters.
+ */
 export function useCompletions() {
   const ctx = extensionContext.value!
 

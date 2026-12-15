@@ -39,9 +39,15 @@ import {
 import { createFileInWorkspace, emptyFolder } from './helper/fs'
 import type { Uri } from 'vscode'
 
+/**
+ * Maximum number of body cells the Create Table command accepts in one edit.
+ */
 const MAX_TABLE_CELL_COUNT = 10_000
 
-export async function useCommands(): Promise<void> {
+/**
+ * Registers extension commands, including the URL handler used by CodeLens.
+ */
+export async function useCommands() {
   const editor = useActiveTextEditor()
   const selection = useTextEditorSelection(editor)
   const languageId = computed(() => editor.value?.document.languageId)
@@ -58,6 +64,7 @@ export async function useCommands(): Promise<void> {
     if (url.length === 0) {
       return
     }
+
     openExternalURL(url)
   })
 
@@ -146,6 +153,7 @@ export async function useCommands(): Promise<void> {
       if (!selection.value) {
         return
       }
+
       editBuilder.replace(selection.value, createInlineCode(content))
     })
   })
@@ -173,13 +181,18 @@ export async function useCommands(): Promise<void> {
       if (useCustomPreset) {
         window.showWarningMessage('Please add alert types in settings')
       }
+
       return
     }
 
+    // Keep the original selection if focus changes while the picker is open.
     const alertSelection = activeEditor.selection
     const content = activeEditor.document.getText(alertSelection)
     const selectedType = await window.showQuickPick(
-      alertTypes.map(type => ({ label: upperFirst(type), type })),
+      alertTypes.map(type => ({
+        label: upperFirst(type),
+        type,
+      })),
       {
         canPickMany: false,
         placeHolder: 'Select alert type',
@@ -206,6 +219,7 @@ export async function useCommands(): Promise<void> {
           : alertPreset?.uppercaseType) || ALERT_DEFAULT_UPPERCASE_TYPE,
     })
 
+    // appendText keeps snippet syntax in the selected Markdown literal.
     const isInserted = await activeEditor.insertSnippet(
       new SnippetString().appendText(alertText),
       alertSelection,
@@ -237,10 +251,13 @@ export async function useCommands(): Promise<void> {
         if (!trimmedSize) {
           return 'Please input table size'
         }
+
         if (!/^\d+x\d+$/u.test(trimmedSize)) {
           return 'Please use format like [4x3]'
         }
+
         const [rowCount, columnCount] = trimmedSize.split('x').map(Number)
+
         if (
           !Number.isSafeInteger(rowCount) ||
           !Number.isSafeInteger(columnCount) ||
@@ -249,9 +266,12 @@ export async function useCommands(): Promise<void> {
         ) {
           return 'Please use positive safe integers for table dimensions'
         }
+
+        // Two safe integers can still produce an oversized table.
         if (rowCount * columnCount > MAX_TABLE_CELL_COUNT) {
           return `Please use at most ${MAX_TABLE_CELL_COUNT} table cells`
         }
+
         return null
       },
       value: '4x3',

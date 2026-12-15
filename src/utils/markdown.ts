@@ -7,19 +7,16 @@ import type {
 } from '../types/markdown'
 
 /**
- * Resolved markdown alert options used by alert builders.
- *
- * Excludes content and syntax because they are handled separately
- * before rendering the final markdown output.
+ * Header options left after selecting the alert syntax and splitting the body.
  */
 type ResolvedOptions = Omit<CreateMarkdownAlertOptions, 'content' | 'syntax'>
 
 /**
  * Creates a blockquote-style alert block.
  *
- * @param lines - Content lines for the alert.
- * @param options - Resolved alert options.
- * @returns A markdown blockquote alert string.
+ * @param lines - Body lines, or an empty array to insert an example.
+ * @param options - Type, marker and casing for the header.
+ * @returns A blockquote with a marker on every line, including blank lines.
  */
 function createBlockquoteAlert(
   lines: string[],
@@ -37,9 +34,9 @@ ${
 /**
  * Creates a container-style alert block.
  *
- * @param lines - Content lines for the alert.
- * @param options - Resolved alert options.
- * @returns A markdown container alert string.
+ * @param lines - Body lines, or an empty array to insert an example.
+ * @param options - Type and casing for the opening fence.
+ * @returns A fenced container with a newline after the closing fence.
  */
 function createContainerAlert(
   lines: string[],
@@ -57,12 +54,13 @@ ${
 }
 
 /**
- * Creates an alert markdown block based on the selected syntax.
+ * Renders a Markdown alert using the selected syntax.
  *
- * @param options - Alert creation options.
- * @returns A markdown alert string.
+ * @param options - Alert body and formatting with the preset already applied.
+ * @returns The alert, or an empty string for missing or unsupported syntax.
  */
 export function createAlert(options: CreateMarkdownAlertOptions): string {
+  // Test for blank input without trimming indentation from nonempty lines.
   const lines = options.content?.trim() ? options.content.split(/\r?\n/u) : []
 
   if (options.syntax === 'container') {
@@ -86,10 +84,14 @@ export function createInlineCode(content: string): string {
   const backticks = content.match(/`+/gu) || []
   let delimiterLength = 1
 
+  // The delimiter must be longer than any backtick run inside the span.
   for (const run of backticks) {
     delimiterLength = Math.max(delimiterLength, run.length + 1)
   }
+
   const delimiter = '`'.repeat(delimiterLength)
+  // Padding separates edge backticks from the delimiters. Markdown strips one
+  // space at each end of a padded span unless the entire span is spaces.
   const needsPadding =
     content.startsWith('`') ||
     content.endsWith('`') ||
@@ -99,17 +101,29 @@ export function createInlineCode(content: string): string {
   return `${delimiter}${padding}${content}${padding}${delimiter}`
 }
 
+/**
+ * Markdown separator for each column alignment.
+ */
 const separatorMap = {
+  /**
+   * Colons at both ends center the column.
+   */
   center: ':---:',
+  /**
+   * A leading colon aligns the column to the left.
+   */
   left: ':---',
+  /**
+   * A trailing colon aligns the column to the right.
+   */
   right: '---:',
 } as const
 
 /**
- * Creates a markdown table template.
+ * Creates a Markdown table with an empty header and body.
  *
- * @param options - Table creation options.
- * @returns A markdown table string or an empty string for invalid sizes.
+ * @param options - Column count, body row count and shared alignment.
+ * @returns The table, or an empty string if either dimension is below one.
  */
 export function createTable(options: CreateTableOptions): string {
   const { columnCount, rowCount, align = 'center' } = options
@@ -118,24 +132,27 @@ export function createTable(options: CreateTableOptions): string {
     return ''
   }
 
+  // Five spaces match the width of the default centered separator (`:---:`).
   const header = `|${Array.from({ length: columnCount }).fill(WHITESPACE.repeat(5)).join('|')}|`
   const separator = `|${Array.from({ length: columnCount })
     .fill(separatorMap[align as keyof typeof separatorMap])
     .join('|')}|`
   const body = Array.from({ length: rowCount }).fill(header).join('\n')
+
   return [header, separator, body].join('\n')
 }
 
 /**
- * Creates a markdown details/summary block.
+ * Creates a collapsible Markdown section with a visible summary.
  *
- * @param options - Summary/detail content options.
- * @returns A markdown details block.
+ * @param options - Summary and body. Only omitted fields use placeholders.
+ * @returns A `<details>` block containing the summary and body.
  */
 export function createSummaryDetail(
   options: CreateSummaryDetailOptions = {},
 ): string {
   const { title = 'This is title', content = 'This is content' } = options
+
   return `
 <details>
 <summary>${title}</summary>

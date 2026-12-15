@@ -4,6 +4,9 @@
 
 import { unindent as $ } from '@ntnyq/utils'
 
+/**
+ * Git exclusions for local files, dependencies, caches and build output.
+ */
 export const gitIgnoreTemplate = $`
   .DS_Store
   node_modules
@@ -18,6 +21,9 @@ export const gitIgnoreTemplate = $`
   **/coverage
 `
 
+/**
+ * Git attributes for LF line endings and binary image and font files.
+ */
 export const gitAttributesTemplate = $`
   # Normalize text files to LF
   * text=auto eol=lf
@@ -38,6 +44,9 @@ export const gitAttributesTemplate = $`
   *.woff2 binary
 `
 
+/**
+ * Instructions for configuring the revisions that `git blame` should skip.
+ */
 export const gitBlameIgnoreRevsTemplate = $`
   # git-blame ignored revisions
   # To configure, run

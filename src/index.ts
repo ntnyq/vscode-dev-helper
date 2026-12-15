@@ -6,10 +6,13 @@ import { useCompletions } from './providers/completions'
 import { useHovers } from './providers/hovers'
 import { logger } from './utils'
 
+/**
+ * VS Code lifecycle hooks for registering and disposing commands and providers.
+ */
 const { activate, deactivate } = defineExtension(() => {
   logger.info(`✅ Activated, v${version}`)
 
-  // Keep command register at the top
+  // Register the URL command before providers create CodeLens links to it.
   useCommands()
 
   useHovers()

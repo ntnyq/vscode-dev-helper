@@ -1,12 +1,27 @@
 import type { MarkdownAlertPreset } from '../types/markdown'
 
+/**
+ * Preset name that selects the user-defined alert settings.
+ */
 export const ALERT_PRESET_CUSTOM = 'custom'
+
+/**
+ * Marker before the alert type in a blockquote.
+ */
 export const ALERT_DEFAULT_MARKER = '!'
+
+/**
+ * Fallback syntax when the preset omits the alert format.
+ */
 export const ALERT_DEFAULT_SYNTAX = 'container'
+
+/**
+ * Whether to uppercase the alert type by default.
+ */
 export const ALERT_DEFAULT_UPPERCASE_TYPE = false
 
 /**
- * Built-in Presets
+ * Built-in Markdown alert presets available in the extension settings.
  */
 export const markdownAlertPresets: MarkdownAlertPreset[] = [
   /**

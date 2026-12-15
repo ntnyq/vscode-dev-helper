@@ -1,9 +1,12 @@
 /**
- * @file oxfmt
+ * @file Oxfmt and Oxlint templates
  */
 
 import { unindent as $ } from '@ntnyq/utils'
 
+/**
+ * Oxfmt settings for import sorting and file-specific formatting.
+ */
 export const oxfmtJsoncTemplate = $`
   {
     "$schema": "./node_modules/oxfmt/configuration_schema.json",
@@ -57,6 +60,9 @@ export const oxfmtJsoncTemplate = $`
   }
 `
 
+/**
+ * Oxlint rules with overrides for scripts, configs, declarations and tests.
+ */
 export const oxlintJsoncTemplate = $`
   {
     "$schema": "./node_modules/oxlint/configuration_schema.json",

@@ -13,7 +13,13 @@ import type {
 } from 'vscode'
 import type { NPMRCCodelensKeyUnion } from '../../constants/npmrc'
 
+/**
+ * Adds a documentation link to each recognized .npmrc assignment.
+ */
 export class NPMRCCodeLensProvider implements CodeLensProvider {
+  /**
+   * Local files whose names end in .npmrc.
+   */
   public static selector: DocumentSelector = {
     pattern: '/**/*.npmrc',
     scheme: 'file',
@@ -31,8 +37,17 @@ export class NPMRCCodeLensProvider implements CodeLensProvider {
     )
   }
 
+  /**
+   * Requests a refresh when settings in the extension's scope change.
+   */
   public onDidChangeCodeLenses: Event<void> = this.#onDidChangeCodeLenses.event
 
+  /**
+   * Finds documented settings in document order.
+   *
+   * @param document - Configuration file to scan one line at a time.
+   * @returns Links spanning the matching lines, or an empty list when disabled.
+   */
   public provideCodeLenses(document: TextDocument): ProviderResult<CodeLens[]> {
     if (!config.enableCodeLens) {
       return []
@@ -42,6 +57,7 @@ export class NPMRCCodeLensProvider implements CodeLensProvider {
 
     for (let lineIndex = 0; lineIndex < document.lineCount; lineIndex += 1) {
       const line = document.lineAt(lineIndex)
+      // Ignore comment lines and capture the base key for both key= and key[]=.
       const match = /^\s*(?<key>[^\s=[\]#;]+)(?:\[\])?\s*=/u.exec(line.text)
       const key = match?.groups?.key
 

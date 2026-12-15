@@ -10,7 +10,13 @@ import type {
   TextDocument,
 } from 'vscode'
 
+/**
+ * Links npm imports in JavaScript and TypeScript to node-modules.dev.
+ */
 export class NpmPackageCodeLensProvider implements CodeLensProvider {
+  /**
+   * Local source files, including JSX and TSX.
+   */
   public static selector: DocumentSelector = {
     pattern: '/**/*.{js,ts,jsx,tsx}',
     scheme: 'file',
@@ -28,8 +34,19 @@ export class NpmPackageCodeLensProvider implements CodeLensProvider {
     )
   }
 
+  /**
+   * Requests a refresh when settings in the extension's scope change.
+   */
   public onDidChangeCodeLenses: Event<void> = this.#onDidChangeCodeLenses.event
 
+  /**
+   * Builds a link for each package reference with known source offsets.
+   *
+   * @param document - Source text and language mode used to parse imports.
+   * @returns Package links, or an empty list if CodeLens is disabled, the
+   *   document is empty or parsing fails with a syntax error.
+   * @throws Propagates unexpected errors from package detection.
+   */
   public async provideCodeLenses(document: TextDocument): Promise<CodeLens[]> {
     if (!config.enableCodeLens) {
       return []
@@ -44,6 +61,7 @@ export class NpmPackageCodeLensProvider implements CodeLensProvider {
     const { findNpmPackages } = await interopDefault(
       import('find-npm-packages'),
     )
+    // JSX parsing is independent of the base language for both JSX and TSX.
     const isTypeScript = ['typescript', 'typescriptreact'].includes(
       document.languageId,
     )
@@ -78,6 +96,7 @@ export class NpmPackageCodeLensProvider implements CodeLensProvider {
       if (error instanceof SyntaxError) {
         return []
       }
+
       throw error
     }
   }

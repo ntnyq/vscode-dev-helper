@@ -12,14 +12,30 @@ import type {
 } from 'vscode'
 import type { NPMRCCompletionKeyUnion } from '../../constants/npmrc'
 
+/**
+ * Suggests .npmrc setting names by prefix.
+ */
 export class NPMRCKeyCompletionProvider implements CompletionItemProvider {
+  /**
+   * Local files named exactly .npmrc.
+   */
   public static selector: DocumentSelector = {
     pattern: '/**/.npmrc',
     scheme: 'file',
   }
 
+  /**
+   * Literal character registered with VS Code for key completion.
+   */
   public static trigger = '*'
 
+  /**
+   * Matches setting names against the current line up to the cursor.
+   *
+   * @param document - Configuration file being edited.
+   * @param position - End of the prefix, excluding any text to its right.
+   * @returns Matching keys, or all known keys for an empty prefix.
+   */
   public provideCompletionItems(
     document: TextDocument,
     position: Position,
@@ -41,14 +57,30 @@ export class NPMRCKeyCompletionProvider implements CompletionItemProvider {
   }
 }
 
+/**
+ * Suggests values for a single .npmrc setting.
+ */
 export class NPMRCValueCompletionProvider implements CompletionItemProvider {
+  /**
+   * Local files named exactly .npmrc.
+   */
   public static selector: DocumentSelector = {
     pattern: '/**/.npmrc',
     scheme: 'file',
   }
 
+  /**
+   * Assignment delimiter that triggers value completion.
+   */
   public static trigger = '='
 
+  /**
+   * Looks up the key in the text before the cursor, ignoring the first `=`.
+   *
+   * @param document - Configuration file being edited.
+   * @param position - Cursor position just after the assignment delimiter.
+   * @returns Suggested values, or an empty list for an unknown setting.
+   */
   public provideCompletionItems(
     document: TextDocument,
     position: Position,

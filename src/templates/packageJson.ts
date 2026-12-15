@@ -4,6 +4,9 @@
 
 import { unindent as $ } from '@ntnyq/utils'
 
+/**
+ * Minimal package.json for a private ESM project with no scripts.
+ */
 export const packageJsonTemplate = $`
   {
     "name": "playground",
