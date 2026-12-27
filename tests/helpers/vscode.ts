@@ -1,7 +1,11 @@
-// oxlint-disable max-classes-per-file -- Small substitutes for VS Code value objects.
 import path from 'node:path'
 import { vi } from 'vitest'
-import type { Command, TextDocument, TextEditor } from 'vscode'
+import type {
+  Uri as VSCodeUri,
+  Command,
+  TextDocument,
+  TextEditor,
+} from 'vscode'
 
 // Only the VS Code API surfaces exercised by these unit tests are implemented.
 export class Position {
@@ -48,7 +52,16 @@ export class Uri {
 }
 
 export class WorkspaceEdit {
-  public createFile = vi.fn()
+  public createFile = vi.fn<
+    (
+      uri: VSCodeUri,
+      options: {
+        contents: Uint8Array
+        ignoreIfExists: boolean
+        overwrite: boolean
+      },
+    ) => void
+  >()
 }
 
 export const FileType = {
@@ -59,25 +72,40 @@ export const FileType = {
 } as const
 
 export const window = {
-  showErrorMessage: vi.fn(),
-  showInformationMessage: vi.fn(),
-  showWarningMessage: vi.fn(),
-  showWorkspaceFolderPick: vi.fn(),
+  showErrorMessage: vi.fn<(message: string) => Promise<undefined>>(),
+  showInformationMessage: vi.fn<(message: string) => Promise<undefined>>(),
+  showWarningMessage:
+    vi.fn<
+      (message: string, ...options: unknown[]) => Promise<string | undefined>
+    >(),
+  showWorkspaceFolderPick:
+    vi.fn<() => Promise<{ uri: VSCodeUri } | undefined>>(),
 }
 
 export const workspace = {
-  applyEdit: vi.fn(),
+  applyEdit: vi.fn<(edit: WorkspaceEdit) => Promise<boolean>>(),
   fs: {
-    delete: vi.fn(),
-    readDirectory: vi.fn(),
-    stat: vi.fn(),
+    delete:
+      vi.fn<
+        (
+          uri: VSCodeUri,
+          options: { recursive: boolean; useTrash: boolean },
+        ) => Promise<void>
+      >(),
+    readDirectory: vi.fn<(uri: VSCodeUri) => Promise<[string, number][]>>(),
+    stat: vi.fn<(uri: VSCodeUri) => Promise<{ type: number }>>(),
   },
-  onDidChangeConfiguration: vi.fn(),
-  workspaceFolders: [] as { uri: Uri }[],
+  onDidChangeConfiguration: vi.fn<(listener: () => void) => void>(),
+  workspaceFolders: [] as { uri: VSCodeUri }[] | undefined,
 }
 
-export const env = { openExternal: vi.fn() }
-export const commands = { executeCommand: vi.fn() }
+export const env = {
+  openExternal: vi.fn<(uri: VSCodeUri) => Promise<boolean>>(),
+}
+export const commands = {
+  executeCommand:
+    vi.fn<(command: string, ...args: unknown[]) => Promise<unknown>>(),
+}
 
 export class CodeLens {
   public range: Range
@@ -90,8 +118,8 @@ export class CodeLens {
 }
 
 export class EventEmitter {
-  public event = vi.fn()
-  public fire = vi.fn()
+  public event = vi.fn<(listener: () => void) => void>()
+  public fire = vi.fn<() => void>()
 }
 
 export const CompletionItemKind = { Field: 4, Value: 11 } as const
@@ -130,9 +158,11 @@ export function createDocument(text: string, languageId = 'json') {
   const range = new Range(0, 0, lastLineIndex, lines[lastLineIndex].length)
   const document = {
     fileName: `/workspace/example.${languageId}`,
-    getText: vi.fn(() => text),
+    getText: vi.fn<() => string>(() => text),
     languageId,
-    lineAt: vi.fn((position: number | Position) => {
+    lineAt: vi.fn<
+      (position: number | Position) => { range: Range; text: string }
+    >(position => {
       const line = typeof position === 'number' ? position : position.line
 
       return {
@@ -141,16 +171,16 @@ export function createDocument(text: string, languageId = 'json') {
       }
     }),
     lineCount: lines.length,
-    positionAt: vi.fn((offset: number) => {
+    positionAt: vi.fn<(offset: number) => Position>((offset: number) => {
       const prefix = text.slice(0, offset).split('\n')
 
       return new Position(prefix.length - 1, prefix.at(-1)!.length)
     }),
-    validateRange: vi.fn(() => range),
+    validateRange: vi.fn<(range: Range) => Range>(() => range),
   }
 
-  // The partial document deliberately implements only the methods under test.
   return {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the document methods used by the extension are mocked.
     document: document as unknown as TextDocument,
     mocks: document,
     range,
@@ -166,13 +196,15 @@ export function createDocument(text: string, languageId = 'json') {
  */
 export function createEditor(text: string, languageId = 'json') {
   const { document, mocks, range } = createDocument(text, languageId)
-  const replace = vi.fn()
+  const replace = vi.fn<(range: Range, text: string) => void>()
   const selection = { end: range.end, isEmpty: true, start: range.start }
   const editor = {
     document,
-    // oxlint-disable-next-line promise/prefer-await-to-callbacks -- VS Code's edit API takes a callback.
-    edit: vi.fn((callback: (builder: { replace: typeof replace }) => void) => {
-      // oxlint-disable-next-line promise/prefer-await-to-callbacks -- Invoke the edit builder synchronously as VS Code does.
+    edit: vi.fn<
+      (
+        callback: (builder: { replace: typeof replace }) => void,
+      ) => Promise<boolean>
+    >(callback => {
       callback({ replace })
 
       return Promise.resolve(true)
@@ -181,6 +213,8 @@ export function createEditor(text: string, languageId = 'json') {
   }
 
   return {
+    edit: editor.edit,
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the editor methods used by the extension are mocked.
     editor: editor as unknown as TextEditor,
     mocks,
     range,

@@ -62,21 +62,19 @@ describe('generateFileInWorkspace', () => {
     expect(window.showWorkspaceFolderPick).not.toHaveBeenCalled()
   })
 
-  it.each(['missing', 'empty'])(
-    'warns when the workspace is %s',
-    async state => {
-      if (state === 'missing') {
-        Reflect.deleteProperty(workspace, 'workspaceFolders')
-      }
+  it.each([
+    { state: 'missing', folders: undefined },
+    { state: 'empty', folders: [] },
+  ])('warns when the workspace is $state', async ({ folders }) => {
+    workspace.workspaceFolders = folders
 
-      await expect(generateFileInWorkspace('package.json')).resolves.toBe(false)
+    await expect(generateFileInWorkspace('package.json')).resolves.toBe(false)
 
-      expect(window.showWarningMessage).toHaveBeenCalledWith(
-        'Open a workspace folder to generate files',
-      )
-      expect(workspace.applyEdit).not.toHaveBeenCalled()
-    },
-  )
+    expect(window.showWarningMessage).toHaveBeenCalledWith(
+      'Open a workspace folder to generate files',
+    )
+    expect(workspace.applyEdit).not.toHaveBeenCalled()
+  })
 
   it('lets the user choose among multiple workspace folders', async () => {
     const first = { uri: Uri.file('/workspace/first') }

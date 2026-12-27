@@ -12,7 +12,7 @@ vi.mock('../../src/utils/logger', () => ({
   logger: { info: vi.fn<(message: string) => void>() },
 }))
 
-const folderEntries = [
+const folderEntries: [string, number][] = [
   ['.hidden', FileType.File],
   ['nested', FileType.Directory],
 ]
@@ -80,7 +80,6 @@ describe('emptyFolder', () => {
     FileType.File,
     FileType.Unknown,
     FileType.SymbolicLink,
-    // oxlint-disable-next-line no-bitwise -- VS Code combines these file type flags.
     FileType.Directory | FileType.SymbolicLink,
   ])('rejects files and symbolic links with type %s', async type => {
     workspace.fs.stat.mockResolvedValue({ type })
@@ -122,7 +121,7 @@ describe('emptyFolder', () => {
     expect(workspace.fs.delete).not.toHaveBeenCalled()
   })
 
-  it.each([
+  it.each<{ change: string; entries: [string, number][] }>([
     {
       change: 'a file appears',
       entries: [
@@ -166,7 +165,7 @@ describe('emptyFolder', () => {
 
     expect(workspace.fs.stat).toHaveBeenCalledTimes(2)
     expect(workspace.fs.readDirectory).toHaveBeenCalledTimes(3)
-    expect(workspace.fs.delete.mock.calls).toEqual([
+    expect(workspace.fs.delete.mock.calls).toStrictEqual([
       [Uri.joinPath(folder, '.hidden'), { recursive: true, useTrash: true }],
       [Uri.joinPath(folder, 'nested'), { recursive: true, useTrash: true }],
     ])
@@ -186,7 +185,7 @@ describe('emptyFolder', () => {
 
     await emptyFolder(folder)
 
-    expect(workspace.fs.delete.mock.calls).toEqual([
+    expect(workspace.fs.delete.mock.calls).toStrictEqual([
       [Uri.joinPath(folder, 'original'), { recursive: true, useTrash: true }],
     ])
     expect(window.showInformationMessage).not.toHaveBeenCalled()
@@ -199,7 +198,6 @@ describe('emptyFolder', () => {
     workspace.fs.stat
       .mockResolvedValueOnce({ type: FileType.Directory })
       .mockResolvedValueOnce({
-        // oxlint-disable-next-line no-bitwise -- Simulate a folder becoming a symlink.
         type: FileType.Directory | FileType.SymbolicLink,
       })
     window.showWarningMessage.mockResolvedValue('Empty Folder')
@@ -214,26 +212,28 @@ describe('emptyFolder', () => {
   })
 
   it.each([
-    { deletions: 0, stage: 'after confirmation' },
-    { deletions: 2, stage: 'after deletion' },
-  ])('reports a directory read failure $stage', async ({ deletions }) => {
-    window.showWarningMessage.mockResolvedValue('Empty Folder')
-    workspace.fs.readDirectory.mockResolvedValueOnce(folderEntries)
+    { deletions: 0, reads: 1, stage: 'after confirmation' },
+    { deletions: 2, reads: 2, stage: 'after deletion' },
+  ])(
+    'reports a directory read failure $stage',
+    async ({ deletions, reads }) => {
+      window.showWarningMessage.mockResolvedValue('Empty Folder')
 
-    if (deletions > 0) {
-      workspace.fs.readDirectory.mockResolvedValueOnce(folderEntries)
-    }
+      for (let index = 0; index < reads; index++) {
+        workspace.fs.readDirectory.mockResolvedValueOnce(folderEntries)
+      }
 
-    workspace.fs.readDirectory.mockRejectedValueOnce(new Error('unavailable'))
+      workspace.fs.readDirectory.mockRejectedValueOnce(new Error('unavailable'))
 
-    await emptyFolder(Uri.file('/workspace/folder'))
+      await emptyFolder(Uri.file('/workspace/folder'))
 
-    expect(workspace.fs.delete).toHaveBeenCalledTimes(deletions)
-    expect(window.showErrorMessage).toHaveBeenCalledWith(
-      expect.stringContaining('Error: unavailable'),
-    )
-    expect(window.showInformationMessage).not.toHaveBeenCalled()
-  })
+      expect(workspace.fs.delete).toHaveBeenCalledTimes(deletions)
+      expect(window.showErrorMessage).toHaveBeenCalledWith(
+        expect.stringContaining('Error: unavailable'),
+      )
+      expect(window.showInformationMessage).not.toHaveBeenCalled()
+    },
+  )
 
   it('stops at the first deletion failure and reports partial completion', async () => {
     workspace.fs.readDirectory.mockResolvedValue([
@@ -243,7 +243,7 @@ describe('emptyFolder', () => {
     ])
     window.showWarningMessage.mockResolvedValue('Empty Folder')
     workspace.fs.delete
-      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('permission denied'))
 
     await emptyFolder(Uri.file('/workspace/folder'))

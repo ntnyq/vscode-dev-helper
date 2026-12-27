@@ -34,7 +34,7 @@ describe('NpmPackageCodeLensProvider', () => {
       document,
     )
 
-    expect(lenses.map(lens => lens.command)).toEqual([
+    expect(lenses.map(lens => lens.command)).toStrictEqual([
       {
         arguments: ['https://node-modules.dev/#install=vue'],
         command: commands.openExternalUrl,
@@ -48,7 +48,7 @@ describe('NpmPackageCodeLensProvider', () => {
     ])
     const vueOffset = source.indexOf('vue')
 
-    expect(lenses[0].range).toEqual({
+    expect(lenses[0].range).toMatchObject({
       end: mocks.positionAt(vueOffset + 'vue'.length),
       start: mocks.positionAt(vueOffset),
     })
@@ -77,7 +77,7 @@ describe('NpmPackageCodeLensProvider', () => {
 
     await expect(
       new NpmPackageCodeLensProvider().provideCodeLenses(document),
-    ).resolves.toEqual([])
+    ).resolves.toStrictEqual([])
   })
 
   it('returns no lenses for an empty document', async () => {
@@ -85,7 +85,7 @@ describe('NpmPackageCodeLensProvider', () => {
 
     await expect(
       new NpmPackageCodeLensProvider().provideCodeLenses(document),
-    ).resolves.toEqual([])
+    ).resolves.toStrictEqual([])
   })
 
   it('does not read the document when CodeLens is disabled', async () => {
@@ -94,7 +94,7 @@ describe('NpmPackageCodeLensProvider', () => {
 
     await expect(
       new NpmPackageCodeLensProvider().provideCodeLenses(document),
-    ).resolves.toEqual([])
+    ).resolves.toStrictEqual([])
     expect(mocks.getText).not.toHaveBeenCalled()
   })
 })
