@@ -9,15 +9,15 @@ import { logger } from './utils'
 /**
  * VS Code lifecycle hooks for registering and disposing commands and providers.
  */
-const { activate, deactivate } = defineExtension(() => {
+const { activate, deactivate } = defineExtension(context => {
   logger.info(`✅ Activated, v${version}`)
 
   // Register the URL command before providers create CodeLens links to it.
   useCommands()
 
-  useHovers()
-  useCodeLenses()
-  useCompletions()
+  useHovers(context)
+  useCodeLenses(context)
+  useCompletions(context)
 })
 
 export { activate, deactivate }

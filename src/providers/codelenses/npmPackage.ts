@@ -22,7 +22,7 @@ export class NpmPackageCodeLensProvider implements CodeLensProvider {
     scheme: 'file',
   }
 
-  #onDidChangeCodeLenses = useDisposable(new EventEmitter<void>())
+  readonly #onDidChangeCodeLenses = useDisposable(new EventEmitter<void>())
 
   public constructor() {
     useDisposable(
