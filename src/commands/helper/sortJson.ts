@@ -10,6 +10,7 @@ import { interopDefault } from '@ntnyq/utils'
  * Primitive roots trigger an error message without an edit.
  *
  * @param editor - Editor to update regardless of the current selection.
+ * @returns Whether the sorted text was applied.
  * @throws SyntaxError if the document cannot be parsed.
  */
 export async function sortJson(editor: TextEditor) {
@@ -21,7 +22,7 @@ export async function sortJson(editor: TextEditor) {
   if (typeof json !== 'object' || json === null) {
     window.showErrorMessage('Selected JSON must be an object or array.')
 
-    return
+    return false
   }
 
   const sortKeys = await interopDefault(import('sort-keys'))
@@ -30,7 +31,7 @@ export async function sortJson(editor: TextEditor) {
   // Use two-space indentation before the command runs the document formatter.
   const sortedText = JSON.stringify(sortedJson, null, 2)
 
-  await editor.edit(editBuilder => {
+  return editor.edit(editBuilder => {
     editBuilder.replace(getWholeDocumentRange(document), sortedText)
   })
 }

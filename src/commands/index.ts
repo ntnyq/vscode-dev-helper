@@ -93,7 +93,12 @@ function registerEditorCommands(editor: ActiveEditor) {
 
     const { sortJson } = await import('./helper/sortJson')
 
-    await sortJson(editor.value)
+    const applied = await sortJson(editor.value)
+
+    if (!applied) {
+      return
+    }
+
     await executeCommand(BUILTIN_COMMANDS.formatDocument)
 
     await window.showInformationMessage('JSON sorted')

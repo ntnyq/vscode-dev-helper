@@ -1,8 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useCommands } from '../../src/commands'
 import { sortJson } from '../../src/commands/helper/sortJson'
-import { createEditor, window } from '../helpers/vscode'
+import { commands } from '../../src/meta'
+import {
+  commands as vscodeCommands,
+  createEditor,
+  window,
+} from '../helpers/vscode'
+import type { TextEditor } from 'vscode'
 
 vi.mock('vscode', () => import('../helpers/vscode'))
+
+const { useActiveTextEditor, useCommand } = vi.hoisted(() => ({
+  useActiveTextEditor: vi.fn<() => { value: TextEditor }>(),
+  useCommand: vi.fn<(id: string, handler: () => unknown) => void>(),
+}))
+
+vi.mock('reactive-vscode', () => ({
+  defineConfig: () => ({}),
+  defineLogger() {
+    return {
+      info: () => undefined,
+    }
+  },
+  useActiveTextEditor,
+  useCommand,
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -64,5 +87,52 @@ describe('sortJson', () => {
     await expect(sortJson(editor)).rejects.toThrow(SyntaxError)
 
     expect(replace).not.toHaveBeenCalled()
+  })
+})
+
+async function runCommand(editor: TextEditor) {
+  useActiveTextEditor.mockReturnValue({ value: editor })
+  useCommands()
+  const command = useCommand.mock.calls.find(([id]) => id === commands.sortJson)
+
+  assert.isDefined(command)
+  await command[1]()
+}
+
+describe('Sort JSON command', () => {
+  it('skips formatting and success feedback for a primitive root', async () => {
+    const { editor, edit } = createEditor('  42  ')
+
+    await runCommand(editor)
+
+    expect(edit).not.toHaveBeenCalled()
+    expect(window.showErrorMessage).toHaveBeenCalledOnce()
+    expect(vscodeCommands.executeCommand).not.toHaveBeenCalled()
+    expect(window.showInformationMessage).not.toHaveBeenCalled()
+  })
+
+  it('skips formatting and success feedback when the edit is declined', async () => {
+    const { editor, edit } = createEditor('{"b":1,"a":2}')
+
+    edit.mockResolvedValueOnce(false)
+
+    await runCommand(editor)
+
+    expect(edit).toHaveBeenCalledOnce()
+    expect(vscodeCommands.executeCommand).not.toHaveBeenCalled()
+    expect(window.showInformationMessage).not.toHaveBeenCalled()
+  })
+
+  it('formats and reports success after applying the edit', async () => {
+    const { editor } = createEditor('{"b":1,"a":2}')
+
+    await runCommand(editor)
+
+    expect(vscodeCommands.executeCommand).toHaveBeenCalledExactlyOnceWith(
+      'editor.action.formatDocument',
+    )
+    expect(window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
+      'JSON sorted',
+    )
   })
 })
