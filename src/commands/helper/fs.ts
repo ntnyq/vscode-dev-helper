@@ -109,6 +109,15 @@ export async function emptyFolder(folderUri?: Uri) {
   }
 }
 
+/**
+ * Rechecks the folder before moving any items to the Trash.
+ *
+ * @param folderUri - Explorer target to inspect again after confirmation.
+ * @param entries - Names and file types of immediate children before the prompt.
+ * @returns Whether the target is still a non-symlink directory with the same
+ *   child names and types, regardless of listing order.
+ * @throws Propagates file system errors to the command handler.
+ */
 async function matchesConfirmedFolder(
   folderUri: Uri,
   entries: [string, FileType][],
@@ -129,6 +138,13 @@ async function matchesConfirmedFolder(
   )
 }
 
+/**
+ * Asks for confirmation before moving the folder contents to the Trash.
+ *
+ * @param folderLabel - Local path or URI displayed in the dialog.
+ * @param count - Number of immediate children, including hidden entries.
+ * @returns `true` only when the user selects Empty Folder.
+ */
 async function confirmEmptyFolder(folderLabel: string, count: number) {
   const confirmLabel = 'Empty Folder'
   const confirmation = await window.showWarningMessage(

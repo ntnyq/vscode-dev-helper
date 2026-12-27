@@ -66,8 +66,16 @@ export function useCommands() {
   registerMarkdownCommands(editor)
 }
 
+/**
+ * Reactive reference shared by commands so they can follow editor changes.
+ */
 type ActiveEditor = ReturnType<typeof useActiveTextEditor>
 
+/**
+ * Registers type stripping and JSON sorting for the active editor.
+ *
+ * @param editor - Active editor reference read when each command runs.
+ */
 function registerEditorCommands(editor: ActiveEditor) {
   useCommand(commands.stripeTypes, async () => {
     if (!editor.value) {
@@ -105,6 +113,9 @@ function registerEditorCommands(editor: ActiveEditor) {
   })
 }
 
+/**
+ * Registers file generators and the Explorer action for emptying a folder.
+ */
 function registerFileCommands() {
   useCommand(commands.generateNodeVersion, (folderUri?: Uri) =>
     createFileInWorkspace('.node-version', config.nodeVersion, folderUri),
@@ -143,6 +154,11 @@ function registerFileCommands() {
   }
 }
 
+/**
+ * Registers inline code wrapping in any language and block insertion in Markdown and MDX.
+ *
+ * @param editor - Active editor reference read when each command runs.
+ */
 function registerMarkdownCommands(editor: ActiveEditor) {
   useCommand(commands.insertInlineCode, async () => {
     const activeEditor = editor.value
@@ -172,6 +188,12 @@ function registerMarkdownCommands(editor: ActiveEditor) {
   )
 }
 
+/**
+ * Runs an insertion only when the active document uses Markdown or MDX.
+ *
+ * @param editor - Reference to check before opening any prompts.
+ * @param insert - Callback that receives the editor captured at invocation.
+ */
 async function withMarkdownEditor(
   editor: ActiveEditor,
   insert: (activeEditor: TextEditor) => Promise<void>,
@@ -191,6 +213,12 @@ async function withMarkdownEditor(
   await insert(activeEditor)
 }
 
+/**
+ * Resolves the configured alert preset for the type picker.
+ *
+ * @returns The built-in or custom preset, or `undefined` for an unknown
+ *   preset or an empty list of alert types.
+ */
 function getAlertPreset() {
   const custom = config.alertPreset === ALERT_PRESET_CUSTOM
   const preset = custom
@@ -212,6 +240,12 @@ function getAlertPreset() {
   return preset
 }
 
+/**
+ * Prompts for an alert type and wraps the selection, using an example for blank text.
+ * Dismissing the picker leaves the document unchanged.
+ *
+ * @param activeEditor - Editor whose selection is captured before the prompt.
+ */
 async function insertAlert(activeEditor: TextEditor) {
   const preset = getAlertPreset()
 
@@ -262,6 +296,12 @@ async function insertAlert(activeEditor: TextEditor) {
   await window.showInformationMessage(`${type.toUpperCase()} Created`)
 }
 
+/**
+ * Inserts a table using the requested dimensions (`4x3` means four body rows and three columns).
+ * The header and separator are excluded from the cell limit.
+ *
+ * @param activeEditor - Editor targeted by the snippet after the prompt.
+ */
 async function insertTable(activeEditor: TextEditor) {
   const input = await window.showInputBox({
     prompt: 'Input table size, e.g. 4x3',
@@ -319,6 +359,11 @@ async function insertTable(activeEditor: TextEditor) {
   )
 }
 
+/**
+ * Inserts a collapsible section with placeholder text and requests formatting.
+ *
+ * @param activeEditor - Editor that receives the summary and body snippet.
+ */
 async function insertSummaryDetail(activeEditor: TextEditor) {
   const content = createSummaryDetail()
 

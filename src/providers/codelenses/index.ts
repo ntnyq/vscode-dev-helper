@@ -5,6 +5,8 @@ import type { ExtensionContext } from 'vscode'
 
 /**
  * Registers package and .npmrc links for the lifetime of the extension.
+ *
+ * @param context - Extension context that disposes the registrations on deactivation.
  */
 export function useCodeLenses(context: ExtensionContext) {
   context.subscriptions.push(

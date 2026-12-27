@@ -22,8 +22,14 @@ export class NpmPackageCodeLensProvider implements CodeLensProvider {
     scheme: 'file',
   }
 
+  /**
+   * Emitter disposed with the extension's reactive scope.
+   */
   readonly #onDidChangeCodeLenses = useDisposable(new EventEmitter<void>())
 
+  /**
+   * Listens for changes to extension settings so VS Code can refresh existing lenses.
+   */
   public constructor() {
     useDisposable(
       workspace.onDidChangeConfiguration(event => {
