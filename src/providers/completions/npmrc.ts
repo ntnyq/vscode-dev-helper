@@ -1,5 +1,6 @@
 import { CompletionItem, CompletionItemKind, CompletionList } from 'vscode'
 import {
+  isNpmrcCompletionKey,
   NPMRC_COMPLETION_ITEMS,
   NPMRC_COMPLETION_KEYS,
 } from '../../constants/npmrc'
@@ -10,7 +11,6 @@ import type {
   ProviderResult,
   TextDocument,
 } from 'vscode'
-import type { NPMRCCompletionKeyUnion } from '../../constants/npmrc'
 
 /**
  * Suggests .npmrc setting names by prefix.
@@ -39,11 +39,11 @@ export class NPMRCKeyCompletionProvider implements CompletionItemProvider {
   public provideCompletionItems(
     document: TextDocument,
     position: Position,
-  ): ProviderResult<CompletionItem[] | CompletionList<CompletionItem>> {
+  ): ProviderResult<CompletionItem[] | CompletionList> {
     const line = document.lineAt(position)
-    const lineText = `${line.text.slice(0, Math.max(0, position.character))}`
+    const lineText = line.text.slice(0, Math.max(0, position.character))
 
-    const comletionList = NPMRC_COMPLETION_KEYS.filter(key =>
+    const completionList = NPMRC_COMPLETION_KEYS.filter(key =>
       key.startsWith(lineText),
     ).map(
       item =>
@@ -53,7 +53,7 @@ export class NPMRCKeyCompletionProvider implements CompletionItemProvider {
         ),
     )
 
-    return new CompletionList(comletionList)
+    return new CompletionList(completionList)
   }
 }
 
@@ -84,15 +84,15 @@ export class NPMRCValueCompletionProvider implements CompletionItemProvider {
   public provideCompletionItems(
     document: TextDocument,
     position: Position,
-  ): ProviderResult<CompletionItem[] | CompletionList<CompletionItem>> {
+  ): ProviderResult<CompletionItem[] | CompletionList> {
     const line = document.lineAt(position)
-    const lineText = `${line.text.slice(0, Math.max(0, position.character))}`
-    const comletionValueList =
-      NPMRC_COMPLETION_ITEMS[
-        lineText.replace('=', '') as NPMRCCompletionKeyUnion
-      ] ?? []
+    const lineText = line.text.slice(0, Math.max(0, position.character))
+    const key = lineText.replace('=', '')
+    const completionValueList = isNpmrcCompletionKey(key)
+      ? NPMRC_COMPLETION_ITEMS[key]
+      : []
 
-    const comletionList = comletionValueList.map(
+    const completionList = completionValueList.map(
       item =>
         new CompletionItem(
           { description: 'Pnpm configuration', label: item },
@@ -100,6 +100,6 @@ export class NPMRCValueCompletionProvider implements CompletionItemProvider {
         ),
     )
 
-    return new CompletionList(comletionList)
+    return new CompletionList(completionList)
   }
 }

@@ -1,8 +1,5 @@
 import { Hover, MarkdownString } from 'vscode'
-import {
-  NPMRC_CODELENS_ITEMS,
-  NPMRC_CODELENS_KEYS,
-} from '../../constants/npmrc'
+import { NPMRC_CODELENS_ITEMS, isNpmrcCodeLensKey } from '../../constants/npmrc'
 import { logger } from '../../utils'
 import type {
   DocumentSelector,
@@ -11,7 +8,6 @@ import type {
   ProviderResult,
   TextDocument,
 } from 'vscode'
-import type { NPMRCCodelensKeyUnion } from '../../constants/npmrc'
 
 /**
  * Displays the bundled Markdown description of a .npmrc setting.
@@ -40,14 +36,13 @@ export class NPMRCHoverProvider implements HoverProvider {
     const { text } = document.lineAt(position.line)
     const key = text.split('=')[0].trim()
 
-    if (!key || !NPMRC_CODELENS_KEYS.includes(key)) {
-      return
+    if (!isNpmrcCodeLensKey(key)) {
+      return undefined
     }
 
     logger.info(`🟩 Created hover for: ${key}`)
 
-    const content =
-      NPMRC_CODELENS_ITEMS[key as NPMRCCodelensKeyUnion].description
+    const content = NPMRC_CODELENS_ITEMS[key].description
     const markdown = new MarkdownString(content)
 
     // Only bundled descriptions are rendered as trusted Markdown.

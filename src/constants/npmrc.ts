@@ -179,6 +179,23 @@ export const NPMRC_CODELENS_ITEMS = {
 export type NPMRCCodelensKeyUnion = keyof typeof NPMRC_CODELENS_ITEMS
 
 /**
- * Setting names the hover provider checks before looking up a description.
+ * Checks whether a setting has bundled value completions.
+ *
+ * @param key - Setting name from the document.
+ * @returns Whether the setting is an own key of the lookup table.
  */
-export const NPMRC_CODELENS_KEYS = Object.keys(NPMRC_CODELENS_ITEMS)
+export function isNpmrcCompletionKey(
+  key: string,
+): key is NPMRCCompletionKeyUnion {
+  return Object.hasOwn(NPMRC_COMPLETION_ITEMS, key)
+}
+
+/**
+ * Checks whether a setting has bundled documentation.
+ *
+ * @param key - Setting name from the document.
+ * @returns Whether the setting is an own key of the lookup table.
+ */
+export function isNpmrcCodeLensKey(key: string): key is NPMRCCodelensKeyUnion {
+  return Object.hasOwn(NPMRC_CODELENS_ITEMS, key)
+}

@@ -1,7 +1,7 @@
 import { useDisposable } from 'reactive-vscode'
 import { CodeLens, EventEmitter, workspace } from 'vscode'
 import { config } from '../../config'
-import { NPMRC_CODELENS_ITEMS } from '../../constants/npmrc'
+import { isNpmrcCodeLensKey, NPMRC_CODELENS_ITEMS } from '../../constants/npmrc'
 import { commands, scopedConfigs } from '../../meta'
 import { logger } from '../../utils'
 import type {
@@ -11,7 +11,6 @@ import type {
   ProviderResult,
   TextDocument,
 } from 'vscode'
-import type { NPMRCCodelensKeyUnion } from '../../constants/npmrc'
 
 /**
  * Adds a documentation link to each recognized .npmrc assignment.
@@ -25,7 +24,7 @@ export class NPMRCCodeLensProvider implements CodeLensProvider {
     scheme: 'file',
   }
 
-  #onDidChangeCodeLenses = useDisposable(new EventEmitter<void>())
+  readonly #onDidChangeCodeLenses = useDisposable(new EventEmitter<void>())
 
   public constructor() {
     useDisposable(
@@ -61,8 +60,8 @@ export class NPMRCCodeLensProvider implements CodeLensProvider {
       const match = /^\s*(?<key>[^\s=[\]#;]+)(?:\[\])?\s*=/u.exec(line.text)
       const key = match?.groups?.key
 
-      if (key && Object.hasOwn(NPMRC_CODELENS_ITEMS, key)) {
-        const codelensItem = NPMRC_CODELENS_ITEMS[key as NPMRCCodelensKeyUnion]
+      if (key != null && isNpmrcCodeLensKey(key)) {
+        const codelensItem = NPMRC_CODELENS_ITEMS[key]
 
         logger.info(`🟩 Created codeLens for: ${key}`)
 

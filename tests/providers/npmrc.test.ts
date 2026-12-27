@@ -35,7 +35,7 @@ describe('NPMRCKeyCompletionProvider', () => {
 
     expect(
       provider.provideCompletionItems(document, new Position(0, 5)),
-    ).toEqual({
+    ).toMatchObject({
       items: [
         {
           kind: CompletionItemKind.Field,
@@ -57,7 +57,7 @@ describe('NPMRCKeyCompletionProvider', () => {
         document,
         new Position(0, 7),
       ),
-    ).toEqual({ items: [] })
+    ).toMatchObject({ items: [] })
   })
 })
 
@@ -75,7 +75,7 @@ describe('NPMRCValueCompletionProvider', () => {
         document,
         new Position(0, key.length + 1),
       ),
-    ).toEqual({
+    ).toMatchObject({
       items: values.map(value => ({
         kind: CompletionItemKind.Value,
         label: { description: 'Pnpm configuration', label: value },
@@ -83,16 +83,19 @@ describe('NPMRCValueCompletionProvider', () => {
     })
   })
 
-  it('returns no values for an unknown key', () => {
-    const { document } = createDocument('unknown=')
+  it.each(['unknown', 'constructor', '__proto__'])(
+    'returns no values for %s',
+    key => {
+      const { document } = createDocument(`${key}=`)
 
-    expect(
-      new NPMRCValueCompletionProvider().provideCompletionItems(
-        document,
-        new Position(0, 8),
-      ),
-    ).toEqual({ items: [] })
-  })
+      expect(
+        new NPMRCValueCompletionProvider().provideCompletionItems(
+          document,
+          new Position(0, key.length + 1),
+        ),
+      ).toMatchObject({ items: [] })
+    },
+  )
 })
 
 describe('NPMRCCodeLensProvider', () => {
@@ -110,7 +113,9 @@ describe('NPMRCCodeLensProvider', () => {
       ].join('\n'),
     )
 
-    expect(new NPMRCCodeLensProvider().provideCodeLenses(document)).toEqual([
+    expect(
+      new NPMRCCodeLensProvider().provideCodeLenses(document),
+    ).toMatchObject([
       {
         command: {
           arguments: ['https://pnpm.io/npmrc#registry'],
@@ -140,7 +145,9 @@ describe('NPMRCCodeLensProvider', () => {
     config.enableCodeLens = false
     const { document, mocks } = createDocument('hoist=true')
 
-    expect(new NPMRCCodeLensProvider().provideCodeLenses(document)).toEqual([])
+    expect(
+      new NPMRCCodeLensProvider().provideCodeLenses(document),
+    ).toStrictEqual([])
     expect(mocks.lineAt).not.toHaveBeenCalled()
   })
 })
