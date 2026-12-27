@@ -24,7 +24,9 @@ export async function createFileInWorkspace(
       await window.showInformationMessage(`File ${filePath} generated`)
     }
   } catch (error) {
-    await window.showErrorMessage(`Could not create ${filePath}: ${error}`)
+    await window.showErrorMessage(
+      `Could not create ${filePath}: ${String(error)}`,
+    )
   }
 }
 
@@ -68,39 +70,15 @@ export async function emptyFolder(folderUri?: Uri) {
       return
     }
 
-    const confirmLabel = 'Empty Folder'
-    const confirmation = await window.showWarningMessage(
-      `Empty folder "${folderLabel}"?`,
-      {
-        detail: `All ${entries.length} items in this folder, including hidden files and subfolders, will be moved to the Trash. The folder itself will be kept.`,
-        modal: true,
-      },
-      confirmLabel,
-    )
-
-    if (confirmation !== confirmLabel) {
+    if (!(await confirmEmptyFolder(folderLabel, entries.length))) {
       return
     }
 
     // The target may have changed while the confirmation dialog was open.
-    const changedMessage = 'The selected folder has changed. Try again.'
-    const currentStat = await workspace.fs.stat(folderUri)
-
-    if (currentStat.type !== FileType.Directory) {
-      await window.showWarningMessage(changedMessage)
-
-      return
-    }
-
-    const currentEntries = await workspace.fs.readDirectory(folderUri)
-    // Match by name and type because directory order may change between reads.
-    const confirmedTypes = new Map(entries)
-
-    if (
-      currentEntries.length !== entries.length ||
-      currentEntries.some(([name, type]) => confirmedTypes.get(name) !== type)
-    ) {
-      await window.showWarningMessage(changedMessage)
+    if (!(await matchesConfirmedFolder(folderUri, entries))) {
+      await window.showWarningMessage(
+        'The selected folder has changed. Try again.',
+      )
 
       return
     }
@@ -126,7 +104,41 @@ export async function emptyFolder(folderUri?: Uri) {
     await window.showInformationMessage(`Folder "${folderLabel}" emptied`)
   } catch (error) {
     await window.showErrorMessage(
-      `Could not finish emptying folder "${folderLabel}": ${error}. Some items may remain in the folder.`,
+      `Could not finish emptying folder "${folderLabel}": ${String(error)}. Some items may remain in the folder.`,
     )
   }
+}
+
+async function matchesConfirmedFolder(
+  folderUri: Uri,
+  entries: [string, FileType][],
+) {
+  const stat = await workspace.fs.stat(folderUri)
+
+  if (stat.type !== FileType.Directory) {
+    return false
+  }
+
+  const currentEntries = await workspace.fs.readDirectory(folderUri)
+  // Directory order may change between reads.
+  const confirmedTypes = new Map(entries)
+
+  return (
+    currentEntries.length === entries.length &&
+    currentEntries.every(([name, type]) => confirmedTypes.get(name) === type)
+  )
+}
+
+async function confirmEmptyFolder(folderLabel: string, count: number) {
+  const confirmLabel = 'Empty Folder'
+  const confirmation = await window.showWarningMessage(
+    `Empty folder "${folderLabel}"?`,
+    {
+      detail: `All ${count} items in this folder, including hidden files and subfolders, will be moved to the Trash. The folder itself will be kept.`,
+      modal: true,
+    },
+    confirmLabel,
+  )
+
+  return confirmation === confirmLabel
 }

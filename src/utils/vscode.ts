@@ -69,7 +69,7 @@ export async function generateFileInWorkspace(
   if (!targetFolder) {
     const folders = workspace.workspaceFolders
 
-    if (!folders?.length) {
+    if (!folders || folders.length === 0) {
       await window.showWarningMessage(
         'Open a workspace folder to generate files',
       )
