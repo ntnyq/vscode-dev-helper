@@ -1,10 +1,10 @@
 overrides:
+  '@vscode/vsce>minimatch': ^11.0.28
   esbuild: ^0.28.2
 
 allowBuilds:
   '@vscode/vsce-sign': true
   esbuild: true
-  keytar: true
 
 minimumReleaseAge: 0
 ignoreWorkspaceRootCheck: true
