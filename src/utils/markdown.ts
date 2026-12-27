@@ -22,8 +22,13 @@ function createBlockquoteAlert(
   lines: string[],
   options: ResolvedOptions,
 ): string {
+  const marker =
+    options.marker == null || options.marker === ''
+      ? ALERT_DEFAULT_MARKER
+      : options.marker
+
   return `
-> [${options.marker || ALERT_DEFAULT_MARKER}${options.uppercaseType ? options.type.toUpperCase() : options.type}]
+> [${marker}${options.uppercaseType === true ? options.type.toUpperCase() : options.type}]
 ${
   lines.length > 0
     ? lines.map(line => `> ${line}`).join('\n')
@@ -43,7 +48,7 @@ function createContainerAlert(
   options: ResolvedOptions,
 ): string {
   return `
-::: ${options.uppercaseType ? options.type.toUpperCase() : options.type}
+::: ${options.uppercaseType === true ? options.type.toUpperCase() : options.type}
 ${
   lines.length > 0
     ? lines.join('\n')
@@ -61,7 +66,8 @@ ${
  */
 export function createAlert(options: CreateMarkdownAlertOptions): string {
   // Test for blank input without trimming indentation from nonempty lines.
-  const lines = options.content?.trim() ? options.content.split(/\r?\n/u) : []
+  const content = options.content ?? ''
+  const lines = content.trim() ? content.split(/\r?\n/u) : []
 
   if (options.syntax === 'container') {
     return createContainerAlert(lines, options)
@@ -81,7 +87,7 @@ export function createAlert(options: CreateMarkdownAlertOptions): string {
  * @returns A markdown inline code span.
  */
 export function createInlineCode(content: string): string {
-  const backticks = content.match(/`+/gu) || []
+  const backticks = content.match(/`+/gu) ?? []
   let delimiterLength = 1
 
   // The delimiter must be longer than any backtick run inside the span.
@@ -135,7 +141,7 @@ export function createTable(options: CreateTableOptions): string {
   // Five spaces match the width of the default centered separator (`:---:`).
   const header = `|${Array.from({ length: columnCount }).fill(WHITESPACE.repeat(5)).join('|')}|`
   const separator = `|${Array.from({ length: columnCount })
-    .fill(separatorMap[align as keyof typeof separatorMap])
+    .fill(separatorMap[align])
     .join('|')}|`
   const body = Array.from({ length: rowCount }).fill(header).join('\n')
 

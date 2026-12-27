@@ -1,9 +1,4 @@
-import {
-  computed,
-  useActiveTextEditor,
-  useCommand,
-  useTextEditorSelection,
-} from 'reactive-vscode'
+import { useActiveTextEditor, useCommand } from 'reactive-vscode'
 import { SnippetString, window } from 'vscode'
 import { config } from '../config'
 import {
@@ -37,7 +32,7 @@ import {
   upperFirst,
 } from '../utils'
 import { createFileInWorkspace, emptyFolder } from './helper/fs'
-import type { Uri } from 'vscode'
+import type { TextEditor, Uri } from 'vscode'
 
 /**
  * Maximum number of body cells the Create Table command accepts in one edit.
@@ -47,10 +42,8 @@ const MAX_TABLE_CELL_COUNT = 10_000
 /**
  * Registers extension commands, including the URL handler used by CodeLens.
  */
-export async function useCommands() {
+export function useCommands() {
   const editor = useActiveTextEditor()
-  const selection = useTextEditorSelection(editor)
-  const languageId = computed(() => editor.value?.document.languageId)
 
   useCommand(commands.enableCodelens, () => {
     config.update('enableCodeLens', true)
@@ -68,6 +61,14 @@ export async function useCommands() {
     openExternalURL(url)
   })
 
+  registerEditorCommands(editor)
+  registerFileCommands()
+  registerMarkdownCommands(editor)
+}
+
+type ActiveEditor = ReturnType<typeof useActiveTextEditor>
+
+function registerEditorCommands(editor: ActiveEditor) {
   useCommand(commands.stripeTypes, async () => {
     if (!editor.value) {
       return
@@ -80,7 +81,7 @@ export async function useCommands() {
     await stripeTypes(editor.value)
     await executeCommand(BUILTIN_COMMANDS.formatDocument)
 
-    return window.showInformationMessage('Types striped')
+    await window.showInformationMessage('Types striped')
   })
 
   useCommand(commands.sortJson, async () => {
@@ -95,16 +96,16 @@ export async function useCommands() {
     await sortJson(editor.value)
     await executeCommand(BUILTIN_COMMANDS.formatDocument)
 
-    return window.showInformationMessage('JSON sorted')
+    await window.showInformationMessage('JSON sorted')
   })
+}
 
+function registerFileCommands() {
   useCommand(commands.generateNodeVersion, (folderUri?: Uri) =>
     createFileInWorkspace('.node-version', config.nodeVersion, folderUri),
   )
 
-  useCommand(commands.emptyFolder, (folderUri?: Uri) => {
-    emptyFolder(folderUri)
-  })
+  useCommand(commands.emptyFolder, emptyFolder)
 
   const fileCommands = [
     [commands.generateGitattributes, '.gitattributes', gitAttributesTemplate],
@@ -135,184 +136,190 @@ export async function useCommands() {
       createFileInWorkspace(filePath, content, folderUri),
     )
   }
+}
 
-  useCommand(commands.insertInlineCode, () => {
-    if (!editor.value) {
+function registerMarkdownCommands(editor: ActiveEditor) {
+  useCommand(commands.insertInlineCode, async () => {
+    const activeEditor = editor.value
+
+    if (!activeEditor || activeEditor.selection.isEmpty) {
       return
     }
 
     logger.info('🟩 Insert Inline Code')
 
-    const content = editor.value.document.getText(selection.value)
+    const { document, selection } = activeEditor
+    const content = document.getText(selection)
 
-    if (content.length === 0) {
-      return
-    }
-
-    editor.value.edit(editBuilder => {
-      if (!selection.value) {
-        return
-      }
-
-      editBuilder.replace(selection.value, createInlineCode(content))
+    await activeEditor.edit(editBuilder => {
+      editBuilder.replace(selection, createInlineCode(content))
     })
   })
 
-  useCommand(commands.createAlert, async () => {
-    const activeEditor = editor.value
+  useCommand(commands.createAlert, () =>
+    withMarkdownEditor(editor, insertAlert),
+  )
+  useCommand(commands.createTable, () =>
+    withMarkdownEditor(editor, insertTable),
+  )
+  useCommand(commands.createSummaryDetail, () =>
+    withMarkdownEditor(editor, insertSummaryDetail),
+  )
+}
 
-    if (!activeEditor) {
-      return
-    }
+async function withMarkdownEditor(
+  editor: ActiveEditor,
+  insert: (activeEditor: TextEditor) => Promise<void>,
+) {
+  const activeEditor = editor.value
 
-    if (!languageId.value || !LANGUAGES_MARKDOWN.includes(languageId.value)) {
-      return window.showWarningMessage('Only markdown and mdx is supported')
-    }
+  if (!activeEditor) {
+    return
+  }
 
-    const useCustomPreset = config.alertPreset === ALERT_PRESET_CUSTOM
+  if (!LANGUAGES_MARKDOWN.includes(activeEditor.document.languageId)) {
+    await window.showWarningMessage('Only markdown and mdx is supported')
 
-    const alertPreset = markdownAlertPresets.find(
-      preset => preset.name === config.alertPreset,
-    )
+    return
+  }
 
-    const alertTypes = useCustomPreset ? config.alertTypes : alertPreset?.types
+  await insert(activeEditor)
+}
 
-    if (!alertTypes?.length) {
-      if (useCustomPreset) {
-        window.showWarningMessage('Please add alert types in settings')
+function getAlertPreset() {
+  const custom = config.alertPreset === ALERT_PRESET_CUSTOM
+  const preset = custom
+    ? {
+        types: config.alertTypes,
+        syntax: config.alertSyntax,
+        uppercaseType: config.alertUppercaseType,
       }
+    : markdownAlertPresets.find(item => item.name === config.alertPreset)
 
-      return
+  if (!preset || preset.types.length === 0) {
+    if (custom) {
+      window.showWarningMessage('Please add alert types in settings')
     }
 
-    // Keep the original selection if focus changes while the picker is open.
-    const alertSelection = activeEditor.selection
-    const content = activeEditor.document.getText(alertSelection)
-    const selectedType = await window.showQuickPick(
-      alertTypes.map(type => ({
-        label: upperFirst(type),
-        type,
-      })),
-      {
-        canPickMany: false,
-        placeHolder: 'Select alert type',
-        title: 'Select alert type',
-      },
-    )
+    return undefined
+  }
 
-    if (!selectedType) {
-      return
-    }
+  return preset
+}
 
-    const { type } = selectedType
+async function insertAlert(activeEditor: TextEditor) {
+  const preset = getAlertPreset()
 
-    const alertText = createAlert({
-      content,
-      marker: config.alertMarker,
-      syntax:
-        (useCustomPreset ? config.alertSyntax : alertPreset?.syntax) ||
-        ALERT_DEFAULT_SYNTAX,
+  if (!preset) {
+    return
+  }
+
+  // Keep the original selection if focus changes while the picker is open.
+  const alertSelection = activeEditor.selection
+  const content = activeEditor.document.getText(alertSelection)
+  const selectedType = await window.showQuickPick(
+    preset.types.map(type => ({
+      label: upperFirst(type),
       type,
-      uppercaseType:
-        (useCustomPreset
-          ? config.alertUppercaseType
-          : alertPreset?.uppercaseType) || ALERT_DEFAULT_UPPERCASE_TYPE,
-    })
+    })),
+    {
+      canPickMany: false,
+      placeHolder: 'Select alert type',
+      title: 'Select alert type',
+    },
+  )
 
-    // appendText keeps snippet syntax in the selected Markdown literal.
-    const isInserted = await activeEditor.insertSnippet(
-      new SnippetString().appendText(alertText),
-      alertSelection,
-      { keepWhitespace: true, undoStopAfter: true, undoStopBefore: true },
-    )
+  if (!selectedType) {
+    return
+  }
 
-    if (!isInserted) {
-      return
-    }
+  const { type } = selectedType
 
-    return window.showInformationMessage(`${type.toUpperCase()} Created`)
+  const alertText = createAlert({
+    content,
+    marker: config.alertMarker,
+    syntax: preset.syntax ?? ALERT_DEFAULT_SYNTAX,
+    type,
+    uppercaseType: preset.uppercaseType ?? ALERT_DEFAULT_UPPERCASE_TYPE,
   })
 
-  useCommand(commands.createTable, async () => {
-    if (!editor.value) {
-      return
-    }
+  // appendText keeps snippet syntax in the selected Markdown literal.
+  const isInserted = await activeEditor.insertSnippet(
+    new SnippetString().appendText(alertText),
+    alertSelection,
+    { keepWhitespace: true, undoStopAfter: true, undoStopBefore: true },
+  )
 
-    if (!languageId.value || !LANGUAGES_MARKDOWN.includes(languageId.value)) {
-      return window.showWarningMessage('Only markdown and mdx is supported')
-    }
+  if (!isInserted) {
+    return
+  }
 
-    const input = await window.showInputBox({
-      prompt: 'Input table size, e.g. 4x3',
-      title: 'Create Table',
-      validateInput(size) {
-        const trimmedSize = size.trim()
+  await window.showInformationMessage(`${type.toUpperCase()} Created`)
+}
 
-        if (!trimmedSize) {
-          return 'Please input table size'
-        }
+async function insertTable(activeEditor: TextEditor) {
+  const input = await window.showInputBox({
+    prompt: 'Input table size, e.g. 4x3',
+    title: 'Create Table',
+    validateInput(size) {
+      const trimmedSize = size.trim()
 
-        if (!/^\d+x\d+$/u.test(trimmedSize)) {
-          return 'Please use format like [4x3]'
-        }
+      if (!trimmedSize) {
+        return 'Please input table size'
+      }
 
-        const [rowCount, columnCount] = trimmedSize.split('x').map(Number)
+      if (!/^\d+x\d+$/u.test(trimmedSize)) {
+        return 'Please use format like [4x3]'
+      }
 
-        if (
-          !Number.isSafeInteger(rowCount) ||
-          !Number.isSafeInteger(columnCount) ||
-          rowCount <= 0 ||
-          columnCount <= 0
-        ) {
-          return 'Please use positive safe integers for table dimensions'
-        }
+      const [rowCount, columnCount] = trimmedSize.split('x').map(Number)
 
-        // Two safe integers can still produce an oversized table.
-        if (rowCount * columnCount > MAX_TABLE_CELL_COUNT) {
-          return `Please use at most ${MAX_TABLE_CELL_COUNT} table cells`
-        }
+      if (
+        !Number.isSafeInteger(rowCount) ||
+        !Number.isSafeInteger(columnCount) ||
+        rowCount <= 0 ||
+        columnCount <= 0
+      ) {
+        return 'Please use positive safe integers for table dimensions'
+      }
 
-        return null
-      },
-      value: '4x3',
-    })
-    const trimmedInput = input?.trim()
+      // Two safe integers can still produce an oversized table.
+      if (rowCount * columnCount > MAX_TABLE_CELL_COUNT) {
+        return `Please use at most ${MAX_TABLE_CELL_COUNT} table cells`
+      }
 
-    if (!trimmedInput) {
-      return
-    }
+      return null
+    },
+    value: '4x3',
+  })
+  const trimmedInput = input?.trim() ?? ''
 
-    const [rowCount, columnCount] = trimmedInput.split('x').map(Number)
+  if (!trimmedInput) {
+    return
+  }
 
-    const alertText = createTable({
-      columnCount,
-      rowCount,
-    })
+  const [rowCount, columnCount] = trimmedInput.split('x').map(Number)
 
-    await editor.value.insertSnippet(new SnippetString(alertText))
-
-    await executeCommand(BUILTIN_COMMANDS.formatDocument)
-
-    return window.showInformationMessage(
-      `Table ${rowCount}x${columnCount} Created`,
-    )
+  const alertText = createTable({
+    columnCount,
+    rowCount,
   })
 
-  useCommand(commands.createSummaryDetail, async () => {
-    if (!editor.value) {
-      return
-    }
+  await activeEditor.insertSnippet(new SnippetString(alertText))
 
-    if (!languageId.value || !LANGUAGES_MARKDOWN.includes(languageId.value)) {
-      return window.showWarningMessage('Only markdown and mdx is supported')
-    }
+  await executeCommand(BUILTIN_COMMANDS.formatDocument)
 
-    const content = createSummaryDetail()
+  await window.showInformationMessage(
+    `Table ${rowCount}x${columnCount} Created`,
+  )
+}
 
-    await editor.value.insertSnippet(new SnippetString(content))
+async function insertSummaryDetail(activeEditor: TextEditor) {
+  const content = createSummaryDetail()
 
-    await executeCommand(BUILTIN_COMMANDS.formatDocument)
+  await activeEditor.insertSnippet(new SnippetString(content))
 
-    return window.showInformationMessage(`Summary detail Created`)
-  })
+  await executeCommand(BUILTIN_COMMANDS.formatDocument)
+
+  await window.showInformationMessage(`Summary detail Created`)
 }

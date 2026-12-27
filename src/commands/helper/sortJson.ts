@@ -16,7 +16,7 @@ export async function sortJson(editor: TextEditor) {
   const { document } = editor
   const text = document.getText()
 
-  const json = JSONC.parse(text)
+  const json: unknown = JSONC.parse(text)
 
   if (typeof json !== 'object' || json === null) {
     window.showErrorMessage('Selected JSON must be an object or array.')
